@@ -14,3 +14,26 @@ export function replicate(root, name, payload) {
     fs.writeFileSync(target, payload);
   }
 }
+
+export function repair(root, name) {
+  const paths = fixturePaths(root, name);
+  const existing = new Map();
+  const missing = [];
+  for (const file of paths) {
+    try {
+      const bytes = fs.readFileSync(file);
+      const key = bytes.toString('base64');
+      existing.set(key, [...(existing.get(key) || []), bytes]);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      missing.push(file);
+    }
+  }
+  const quorum = [...existing.values()].find(copies => copies.length >= 2);
+  if (!quorum) throw new Error('Two matching replicas are required');
+  for (const file of missing) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, quorum[0], { flag: 'wx' });
+  }
+  return missing.length;
+}
