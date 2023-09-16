@@ -37,3 +37,18 @@ export function repair(root, name) {
   }
   return missing.length;
 }
+
+export function verify(root, name, expected) {
+  return fixturePaths(root, name).every(target => fs.readFileSync(target).equals(expected));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , action, root, name, input] = process.argv;
+  if (!root || !name) throw new Error('Usage: node replica.mjs put|repair|verify ROOT NAME [INPUT]');
+  if (action === 'put') replicate(root, name, fs.readFileSync(input));
+  else if (action === 'repair') console.log('Repaired copies:', repair(root, name));
+  else if (action === 'verify') {
+    if (!verify(root, name, fs.readFileSync(input))) throw new Error('Unexpected replica contents');
+    console.log('READ VERIFIED');
+  } else throw new Error('Unknown action');
+}
